@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>色票系統 Pro</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/* ===== 主題設計變數（支援系統自動偵測與手動切換） ===== */
+:root {
+  --bg: #F5F2EB;
+  --fg: #212B2C;
+  --mut: #5E605C;
+  --line: #DDD0B9;
+  --card: #FBF9F4;
+  --accent: #355F63;
+  --accent-fg: #F5F2EB;
+  --danger: #8C3D51;
+  --danger-ring: #E3ACB3;
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #212B2C;
+    --fg: #F5F2EB;
+    --mut: #B2A7BD;
+    --line: #3a4546;
+    --card: #2a3637;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #212B2C;
+  --fg: #F5F2EB;
+  --mut: #B2A7BD;
+  --line: #3a4546;
+  --card: #2a3637;
+  color-scheme: dark;
+}
+
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  z-index: 10;
+}
+
+/* ===== 頁首與導覽 ===== */
+header {
+  flex: none;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 14px; }
+.hin {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+.hdr-btns { display: flex; gap: 6px; align-items: center; flex: none; }
+.icon-btn {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s, border-color .15s;
+}
+.icon-btn:hover { background: var(--card); border-color: var(--mut); }
+
+h1 { font-size: 18px; margin: 0; letter-spacing: .5px; }
+h2 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+h2 span.sub { color: var(--mut); font-weight: 400; font-size: 12px; }
+p.s { color: var(--mut); margin: 0 0 10px; font-size: 13px; }
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  flex: 1;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .15s;
+}
+.tabs button:hover:not(.on) { background: var(--card); }
+.tabs button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* ===== 主架構與捲動區 ===== */
+.app {
+  height: calc(100vh - env(safe-area-inset-top, 0px));
+  height: calc(100dvh - env(safe-area-inset-top, 0px));
+  display: flex;
+  flex-direction: column;
+}
+.top {
+  flex: none;
+  max-height: 46vh;
+  overflow: auto;
+  padding: 12px 0 6px;
+}
+body.tc .top { display: none; }
+
+.bar {
+  flex: none;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  padding: 6px 0;
+}
+.barin {
+  display: flex;
+  gap: 8px 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.search-in {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--fg);
+  width: 145px;
+  outline: none;
+}
+.search-in:focus { border-color: var(--accent); }
+
+.gridwrap { flex: 1; min-height: 0; overflow: auto; }
+.gridwrap .wrap { padding-top: 10px; padding-bottom: 16px; }
+.pvbar { margin-bottom: 8px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+@media (min-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .tabs button[data-t="lib"] { display: none; }
+}
+@media (max-width: 899px) {
+  body:not([data-tab="lib"]) .L { display: none; }
+  body[data-tab="lib"] .R { display: none; }
+}
+.pn { display: none; }
+.pn.on { display: block; }
+
+/* ===== 色系篩選與色票格 ===== */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.chips button {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  transition: all .12s;
+}
+.chips button.on {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+.sw {
+  position: relative;
+  border-radius: 10px;
+  height: 58px;
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  font: 11px ui-monospace, Menlo, monospace;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  transition: transform .12s, box-shadow .12s;
+  overflow: hidden;
+  user-select: none;
+}
+.sw:hover { transform: translateY(-2px); box-shadow: 0 3px 8px rgba(0,0,0,.08); }
+.sw i {
+  font: normal 10px "Noto Sans TC", system-ui, sans-serif;
+  opacity: .88;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.x {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .38);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ===== 表單與按鈕 ===== */
+.add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.add input:not([type="checkbox"]):not([type="range"]) {
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--fg);
+  min-width: 0;
+}
+.add input[type="color"] {
+  width: 44px;
+  height: 38px;
+  padding: 2px;
+  cursor: pointer;
+}
+button.p, .add button, label.btn-p {
+  font: inherit;
+  font-size: 13.5px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: opacity .15s, transform .1s;
+}
+button.p:active, .add button:active { transform: scale(.98); }
+button.g, .add button.g, label.btn-g {
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--line);
+}
+button.g:hover, .add button.g:hover { background: var(--card); border-color: var(--mut); }
+button.d, .add button.d {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+button.d.armed, .add button.d.armed {
+  background: var(--danger);
+  color: #fff;
+}
+button:disabled { opacity: .5; cursor: not-allowed; }
+
+.card {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+/* ===== 調色與色階 ===== */
+.mx { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.bs2 {
+  width: 124px;
+  height: 84px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 7px 9px;
+  font: 12px ui-monospace, Menlo, monospace;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.bs2 small { font-size: 10px; opacity: .82; }
+.sls { flex: 1; min-width: 200px; display: grid; gap: 7px; font-size: 13px; }
+.sls label { display: grid; grid-template-columns: 36px 1fr 34px; gap: 8px; align-items: center; }
+.sls span.val { font: 11px ui-monospace, Menlo, monospace; color: var(--mut); text-align: right; }
+.sls input { width: 100%; accent-color: var(--accent); }
+
+/* ===== 推薦搭配、色帶與清單 ===== */
+.rec { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.rec > b { width: 78px; font-size: 13px; }
+.strip {
+  display: flex;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  flex: 1;
+  min-width: 190px;
+}
+.strip div {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  height: 44px;
+  font: 10px ui-monospace, Menlo, monospace;
+  display: flex;
+  align-items: flex-end;
+  padding: 4px;
+  cursor: pointer;
+  transition: opacity .15s;
+}
+.strip div:hover { opacity: .9; }
+
+.crow { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.crow .strip { flex: 1; min-width: 170px; max-width: 260px; }
+.crow .strip div { height: 28px; }
+.crow .n { font-size: 13px; min-width: 72px; font-weight: 500; }
+.x2 {
+  border: 0;
+  background: transparent;
+  color: var(--mut);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.x2:hover { color: var(--danger); background: rgba(140, 61, 81, .1); }
+.mini-btn {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--line);
+}
+.mini-btn:hover { background: var(--card); border-color: var(--mut); }
+
+/* ===== 頂部即時預覽列 ===== */
+.pvbar {
+  flex-basis: 100%;
+  display: flex;
+  gap: 8px 10px;
+  align-items: center;
+  border-radius: 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.pvbar #pc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  flex: none;
+}
+.pvbar .btn {
+  display: inline-block;
+  border-radius: 999px;
+  margin: 0;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+#ct {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  opacity: .92;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pv-copy {
+  font: inherit;
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: .8;
+  flex: none;
+}
+.pv-copy:hover { opacity: 1; }
+
+/* ===== 備份統計卡片 ===== */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.stat-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  text-align: center;
+}
+.stat-box strong { display: block; font-size: 20px; color: var(--accent); }
+.stat-box span { font-size: 12px; color: var(--mut); }
+
+/* ===== 底部固定配色盤 Dock ===== */
+.dock {
+  flex: none;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.dk {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+}
+.dock .bs {
+  width: 64px;
+  flex: none;
+  height: 50px;
+  border-radius: 10px;
+  padding: 4px 6px;
+  font: 10px ui-monospace, Menlo, monospace;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  border: 1px solid var(--line);
+}
+.dslots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1;
+}
+.slot {
+  height: 50px;
+  border-radius: 10px;
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font: 10px ui-monospace, Menlo, monospace;
+  cursor: pointer;
+  border: 2px solid var(--line);
+  transition: transform .1s, border-color .15s;
+}
+.slot b { font: 600 11px "Noto Sans TC", system-ui, sans-serif; }
+.slot.on {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-ring);
+  transform: translateY(-2px);
+}
+
+/* ===== Toast 提示 ===== */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(8px);
+  background: #212B2C;
+  color: #F5F2EB;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+  z-index: 99;
+  max-width: 92%;
+  text-align: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+}
+.toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ===== 手機版 RWD 優化 ===== */
+@media (max-width: 640px) {
+  h1 { display: none; }
+  .hin { padding: 6px 0; flex-wrap: nowrap; gap: 6px; }
+  .tabs { gap: 4px; }
+  .tabs button { font-size: 13px; padding: 5px 10px; }
+  .icon-btn { font-size: 12px; padding: 5px 9px; }
+  .pvbar { padding: 4px 6px; margin-bottom: 6px; gap: 6px; }
+  .pvbar #pc { padding: 3px 8px; gap: 6px; }
+  .pvbar .btn { padding: 2px 8px; }
+  #ct { font-size: 10.5px; }
+  .top { padding: 8px 0 4px; max-height: 38vh; }
+  .add { gap: 6px; }
+  .add input:not([type="checkbox"]):not([type="range"]), .add button, button.p, label.btn-p {
+    font-size: 13px;
+    padding: 6px 11px;
+  }
+  .add input[type="color"] { width: 38px; height: 34px; padding: 2px; }
+  #hx { width: 88px; }
+  #nm { width: 78px; flex: 1; }
+  .L > .card { padding: 10px; margin: 8px 0 4px; }
+  .barin { flex-wrap: nowrap; gap: 6px; }
+  .barin b { display: none; }
+  .search-in { width: 105px; flex: none; }
+  #fl { min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  #fl::-webkit-scrollbar { display: none; }
+  #fl button { white-space: nowrap; flex: none; }
+  .bar .s { display: none; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+  .sw { height: 50px; font-size: 10px; padding: 4px 6px; }
+  .gridwrap .wrap { padding-top: 8px; }
+  .dk { padding-top: 6px; gap: 6px; }
+  .dslots { gap: 4px; }
+  .slot, .dock .bs { height: 44px; padding: 3px 5px; }
+  .toast { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+}
+</style>
+</head>
+<body data-tab="lib">
+<div class="app">
+  <!-- ===== 頂部導覽與即時預覽列 ===== -->
+  <header>
+    <div class="wrap">
+      <div class="hin">
+        <h1>色票系統</h1>
+        <nav class="tabs" id="tabs">
+          <button data-t="lib">新增</button>
+          <button data-t="mix">調色</button>
+          <button data-t="rec">搭配</button>
+          <button data-t="mood">靈感</button>
+          <button data-t="board">配色盤</button>
+          <button data-t="backup">備份</button>
+        </nav>
+        <div class="hdr-btns">
+          <button class="icon-btn" id="themeBtn" aria-label="切換淺色或深色介面" title="切換淺色/深色介面">🌓</button>
+          <button class="icon-btn" id="tg" aria-label="收合或展開工具" title="收合或展開工具">▲</button>
+        </div>
+      </div>
+      <!-- 五色即時預覽與 WCAG 對比度檢查 -->
+      <div class="pvbar" id="pv">
+        <div id="pc">
+          <span style="font-size:13px;font-weight:600">預覽 Aa</span>
+          <span class="btn" id="b1">主色</span>
+          <span class="btn" id="b2">強調</span>
+        </div>
+        <span id="ct"></span>
+        <button class="pv-copy" id="pvCopy" title="複製目前五色色碼">複製5色</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== 上方工具工作區 ===== -->
+  <div class="top">
+    <div class="wrap">
+      <div class="layout">
+        <!-- 左側（手機為「新增」分頁）：新增色票與圖片取色 -->
+        <div class="L">
+          <div class="add">
+            <input type="color" id="cp" value="#876D9F" aria-label="挑色">
+            <input id="hx" placeholder="#色碼" size="9" maxlength="7">
+            <input id="nm" placeholder="名稱(選填)" size="10" maxlength="20">
+            <button id="ad">加入收藏</button>
+            <button class="g" id="ca">複製收藏</button>
+          </div>
+          <div class="card" style="margin-top:10px">
+            <div class="add">
+              <label class="btn-p" style="cursor:pointer">
+                從圖片取色
+                <input type="file" id="im" accept="image/*" hidden>
+              </label>
+              <button class="g" id="pst">貼上圖片</button>
+              <span style="font-size:12px;color:var(--mut)">支援 Ctrl+V 直接貼上截圖</span>
+            </div>
+            <div id="imw" hidden>
+              <canvas id="cv" style="max-width:100%;border-radius:10px;margin-top:10px;cursor:crosshair;display:block;border:1px solid var(--line)"></canvas>
+              <p class="s" style="margin:6px 0 2px;font-size:12px">自動擷取主色（點色塊加入收藏，也可直接點上方圖片手動吸色）</p>
+              <div class="chips" id="ic" style="margin-top:6px"></div>
+              <div id="pkw" hidden>
+                <p class="s" style="margin:6px 0 4px">我手動挑的顏色（點色塊可移除）</p>
+                <div class="chips" id="pk"></div>
+                <div class="add">
+                  <button id="pa">挑的色存成搭配</button>
+                  <button class="g" id="pc2">挑的色加入收藏</button>
+                </div>
+              </div>
+              <div class="add" style="margin-top:8px">
+                <button class="g" id="ia">主色全部加入收藏</button>
+                <button class="g" id="ix">清除圖片</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側：各功能分頁 -->
+        <div class="R">
+          <!-- 分頁 1：調色與色階 -->
+          <section class="pn" id="pn-mix">
+            <h2>調色 <span class="sub">微調基準色並檢視明暗色階</span></h2>
+            <div class="card">
+              <div class="mx">
+                <div class="bs2" id="bs2" title="點擊複製色碼"></div>
+                <div class="sls">
+                  <label>色相<input type="range" id="sh" min="0" max="359"><span class="val" id="vh">0°</span></label>
+                  <label>飽和<input type="range" id="ss" min="0" max="100"><span class="val" id="vs">0%</span></label>
+                  <label>明度<input type="range" id="sl" min="0" max="100"><span class="val" id="vl">0%</span></label>
+                </div>
+              </div>
+              <p class="s" style="margin:12px 0 6px;font-size:12px">同色相明暗階梯（點擊套用為基準色）</p>
+              <div class="strip" id="shades"></div>
+              <div class="add" style="margin-top:12px">
+                <button id="ab">加入收藏</button>
+                <button class="g" id="pb">放入配色盤</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 分頁 2：我的搭配與推薦搭配 -->
+          <section class="pn" id="pn-rec">
+            <h2>我的搭配 <span class="sub">從圖片取色會自動存在這裡</span></h2>
+            <div id="pl"></div>
+            <h2 style="margin-top:16px">推薦搭配 <span class="sub">依基準色從色票挑選</span></h2>
+            <div id="rec"></div>
+          </section>
+
+          <!-- 分頁 3：離線氛圍靈感產生器 -->
+          <section class="pn" id="pn-mood">
+            <h2>氛圍靈感 <span class="sub">離線智慧從色票庫配出高對比組合</span></h2>
+            <div class="card">
+              <div class="chips" id="moodChips" style="margin-top:0"></div>
+              <div class="add" style="justify-content:space-between;margin-top:8px">
+                <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer">
+                  <input type="checkbox" id="wcagOnly" checked> 嚴格確保文字對比度 ≥ 4.5 (WCAG AA)
+                </label>
+                <button id="genMood">換一組靈感</button>
+              </div>
+            </div>
+            <div id="moodOut"></div>
+          </section>
+
+          <!-- 分頁 4：配色盤、匯出與已儲存配色 -->
+          <section class="pn" id="pn-board">
+            <h2>配色盤管理 <span class="sub">儲存目前底部 5 色或匯出使用</span></h2>
+            <div class="card">
+              <div class="add">
+                <input id="cn" placeholder="配色名稱(選填)" size="14" maxlength="24" style="flex:1;min-width:120px">
+                <button id="sv">儲存這組配色</button>
+                <button class="g" id="invBtn" title="將目前的背景與文字深淺對調">深淺翻轉</button>
+                <button class="g" id="df">還原預設</button>
+              </div>
+              <div class="add" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">
+                <button class="g" id="expPng">下載 PNG 色卡</button>
+                <button class="g" id="expCss">複製 CSS 變數</button>
+                <button class="g" id="expTw">複製 Tailwind</button>
+              </div>
+            </div>
+            <h2 style="margin-top:14px">已儲存的配色</h2>
+            <div id="cl"></div>
+          </section>
+
+          <!-- 分頁 5：長期使用備份與還原 -->
+          <section class="pn" id="pn-backup">
+            <h2>資料備份與還原 <span class="sub">換電腦或清除瀏覽器快取前建議匯出</span></h2>
+            <div class="card">
+              <div class="stats">
+                <div class="stat-box"><strong id="stMine">0</strong><span>收藏色票</span></div>
+                <div class="stat-box"><strong id="stPals">0</strong><span>我的搭配</span></div>
+                <div class="stat-box"><strong id="stCombos">0</strong><span>已儲存配色</span></div>
+              </div>
+              <div class="add">
+                <button id="bkExport">匯出 JSON 備份檔</button>
+                <label class="btn-g" style="cursor:pointer">
+                  匯入 JSON 還原
+                  <input type="file" id="bkImport" accept=".json,application/json" hidden>
+                </label>
+                <button class="d" id="bkReset" style="margin-left:auto">清空自訂資料</button>
+              </div>
+              <p class="s" style="margin:10px 0 0;font-size:12px">
+                匯入備份檔時會採用「智慧合併」模式，自動略過重複項目，不會覆蓋你現有的資料。
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 色票篩選與搜尋列 ===== -->
+  <div class="bar">
+    <div class="wrap">
+      <div class="barin">
+        <b style="font-size:14px">全部色票</b>
+        <input class="search-in" id="qSearch" type="search" placeholder="搜尋色碼或名稱…">
+        <div class="chips" id="fl" style="margin:0;flex:1"></div>
+      </div>
+      <div class="s" style="margin:4px 0 0;font-size:12px">
+        點色塊：設為基準色並複製。先點底部的格子（紅框）再點色塊：填入該格。
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 色票展示網格 ===== -->
+  <div class="gridwrap">
+    <div class="wrap">
+      <div class="grid" id="lg"></div>
+    </div>
+  </div>
+
+  <!-- ===== 底部固定配色盤 Dock ===== -->
+  <div class="dock">
+    <div class="wrap dk">
+      <div class="bs" id="bs" title="點擊複製基準色"></div>
+      <div class="dslots" id="slg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 浮動提示訊息 -->
+<div class="toast" id="t"></div>
+
+<script>
+/* =========================================================
+   色票系統 Pro — 獨立長期使用版
+   完全相容原本 localStorage 鍵名：myColors, myCombos, myPals
+   ========================================================= */
+
+// 內建 51 個低飽和度莫蘭迪色系色票
+const all = "705247 7F998C E7C2B3 51334F 876D9F E3ACB3 8C3D51 7A947D F2D4CB 483A50 6B91AA F3DBDF 355F63 9C7892 EAC7B6 212B2C 796184 EFE0CC 793C4B 9C8B54 C5C3DF 4E6380 AE8494 ECD2AE 334057 766895 F1D49D 9EB5C3 EEE2B6 7C8069 A9BCC6 E9DDCF 879987 F4EBDD C9AAA8 766B66 B7C7D3 F5F2EB B49C85 7D9079 E7DECF 5E605C B2A7BD E7CAB8 746B70 91ACAD DDD0B9 4F6665 C39D9B E5D6C5 778A96".split(" ");
+
+const $ = id => document.getElementById(id);
+const SN = ["背景", "表面", "文字", "主色", "強調"];
+const DEF = ["F5F2EB", "F4EBDD", "212B2C", "355F63", "8C3D51"];
+const order = ["中性灰", "玫瑰・酒紅", "沙・棕・金", "橄欖", "鼠尾草・綠", "藍・青", "紫・薰衣草"];
+
+// 應用狀態
+let pals = [];
+let mine = [];
+let combos = [];
+let base = "876D9F";
+let armed = null;
+let flt = "all";
+let searchQ = "";
+let slots = DEF.slice();
+let tab = "lib";
+let activeMood = "healing";
+let resetArmed = false;
+
+// ===== 色彩數學與工具函式 =====
+const hd = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+const pool = () => [...new Set(all.concat(mine.map(c => c.hex)))];
+
+function hsl(h) {
+  const r = parseInt(h.slice(0, 2), 16) / 255;
+  const g = parseInt(h.slice(2, 4), 16) / 255;
+  const b = parseInt(h.slice(4, 6), 16) / 255;
+  const M = Math.max(r, g, b), m = Math.min(r, g, b), l = (M + m) / 2, d = M - m;
+  let H = 0, S = 0;
+  if (d) {
+    S = d / (1 - Math.abs(2 * l - 1));
+    H = M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    H = (H * 60 + 360) % 360;
+  }
+  return { H, S, L: l };
+}
+
+function hex2rgb(h) {
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+
+function lum(h) {
+  const c = [0, 2, 4].map(i => {
+    let v = parseInt(h.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+const ink = h => lum(h) > 0.2 ? "#212B2C" : "#F5F2EB";
+function cr(a, b) {
+  const x = lum(a), y = lum(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+function h2x(H, S, L) {
+  const a = S * Math.min(L, 1 - L);
+  const f = n => {
+    const k = (n + H / 30) % 12;
+    return Math.round(255 * (L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+  };
+  return (f(0) + f(8) + f(4)).toUpperCase();
+}
+
+function fam(h) {
+  const { H, S } = hsl(h);
+  if (S < 0.12) return "中性灰";
+  if (H >= 330 || H < 20) return "玫瑰・酒紅";
+  if (H < 65) return "沙・棕・金";
+  if (H < 100) return "橄欖";
+  if (H < 170) return "鼠尾草・綠";
+  if (H < 250) return "藍・青";
+  return "紫・薰衣草";
+}
+
+function norm(s) {
+  s = (s || "").trim().replace(/^#/, "").toUpperCase();
+  if (/^[0-9A-F]{3}$/.test(s)) s = s.split("").map(c => c + c).join("");
+  return /^[0-9A-F]{6}$/.test(s) ? s : null;
+}
+
+const chroma = h => { const p = hsl(h); return p.S * (1 - Math.abs(2 * p.L - 1)); };
+
+// ===== 提示與剪貼簿（含離線/iframe 安全降級方案） =====
+const toast = m => {
+  const t = $("t");
+  t.textContent = m;
+  t.classList.add("on");
+  clearTimeout(t._);
+  t._ = setTimeout(() => t.classList.remove("on"), 1700);
+};
+
+function copyText(text, successMsg) {
+  let copied = false;
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    copied = document.execCommand("copy");
+    document.body.removeChild(ta);
+  } catch (e) {}
+  if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {});
+  }
+  toast(successMsg || ("已複製 " + text));
+}
+
+const cp = h => copyText("#" + h, "已複製 #" + h);
+
+const copy = h => {
+  if (armed !== null) {
+    slots[armed] = h;
+    const n = SN[armed];
+    armed = null;
+    renderSlots();
+    toast("已填入「" + n + "」 #" + h);
+    return;
+  }
+  cp(h);
+  setBase(h);
+};
+
+// ===== 主題切換（淺色 / 深色） =====
+function initTheme() {
+  const saved = localStorage.getItem("colorSysTheme");
+  if (saved === "dark" || saved === "light") {
+    document.documentElement.dataset.theme = saved;
+  }
+  updateThemeBtn();
+}
+function isDarkNow() {
+  const dt = document.documentElement.dataset.theme;
+  if (dt) return dt === "dark";
+  return matchMedia("(prefers-color-scheme: dark)").matches;
+}
+function updateThemeBtn() {
+  $("themeBtn").textContent = isDarkNow() ? "☀️" : "🌙";
+}
+$("themeBtn").onclick = () => {
+  const next = isDarkNow() ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("colorSysTheme", next); } catch (e) {}
+  updateThemeBtn();
+  toast(next === "dark" ? "已切換為深色介面" : "已切換為淺色介面");
+};
+
+// ===== LocalStorage 讀寫與統計更新 =====
+function lsLoad() {
+  try { return JSON.parse(localStorage.getItem("myColors") || "[]").filter(c => c && norm(c.hex) === c.hex); }
+  catch (e) { return []; }
+}
+function lsSave() {
+  try { localStorage.setItem("myColors", JSON.stringify(mine)); } catch (e) {}
+  updateStats();
+}
+
+const validC = c => c && typeof c.id === "string" && Array.isArray(c.slots) && c.slots.length === 5 && c.slots.every(s => norm(s) === s);
+function lsC() {
+  try { return JSON.parse(localStorage.getItem("myCombos") || "[]").filter(validC); }
+  catch (e) { return []; }
+}
+function lsCsave() {
+  try { localStorage.setItem("myCombos", JSON.stringify(combos)); } catch (e) {}
+  updateStats();
+}
+
+const validP = p => p && typeof p.id === "string" && Array.isArray(p.colors) && p.colors.length >= 2 && p.colors.length <= 14 && p.colors.every(h => norm(h) === h);
+function lsP() {
+  try { return JSON.parse(localStorage.getItem("myPals") || "[]").filter(validP); }
+  catch (e) { return []; }
+}
+function lsPsave() {
+  try { localStorage.setItem("myPals", JSON.stringify(pals)); } catch (e) {}
+  updateStats();
+}
+
+function updateStats() {
+  $("stMine").textContent = mine.length;
+  $("stPals").textContent = pals.length;
+  $("stCombos").textContent = combos.length;
+}
+
+// ===== 色票庫渲染與搜尋 =====
+function renderLib() {
+  const fl = $("fl");
+  fl.textContent = "";
+  const opts = [["all", "全部 " + (all.length + mine.length)], ["mine", "收藏 " + mine.length]].concat(order.map(k => [k, k]));
+  opts.forEach(([k, n]) => {
+    const b = document.createElement("button");
+    b.textContent = n;
+    b.className = flt === k ? "on" : "";
+    b.onclick = () => { flt = k; renderLib(); };
+    fl.appendChild(b);
+  });
+
+  const rank = h => order.indexOf(fam(h));
+  const byL = (a, b) => hsl(b.hex).L - hsl(a.hex).L;
+  const M = mine.map(c => ({ hex: c.hex, name: c.name, mine: true }));
+  const A = all.map(h => ({ hex: h })).sort((a, b) => rank(a.hex) - rank(b.hex) || byL(a, b));
+
+  let items;
+  if (flt === "mine") items = M;
+  else if (flt === "all") items = M.concat(A);
+  else items = M.concat(A).filter(x => fam(x.hex) === flt).sort(byL);
+
+  // 關鍵字搜尋過濾
+  if (searchQ) {
+    const q = searchQ.toUpperCase().replace(/^#/, "");
+    items = items.filter(x => x.hex.includes(q) || (x.name && x.name.toUpperCase().includes(q)) || fam(x.hex).includes(searchQ));
+  }
+
+  const el = $("lg");
+  el.textContent = "";
+  if (!items.length) {
+    const p = document.createElement("p");
+    p.className = "s";
+    p.style.gridColumn = "1/-1";
+    p.textContent = searchQ ? "找不到符合「" + searchQ + "」的色票。" : "還沒有收藏：挑色或輸入色碼後按「加入收藏」。";
+    el.appendChild(p);
+    return;
+  }
+
+  items.forEach(c => {
+    const d = document.createElement("div");
+    d.className = "sw";
+    d.style.background = "#" + c.hex;
+    d.style.color = ink(c.hex);
+    d.onclick = () => copy(c.hex);
+    d.title = "#" + c.hex + (c.name ? " " + c.name : "");
+    d.appendChild(document.createTextNode("#" + c.hex));
+    if (c.name) {
+      const i = document.createElement("i");
+      i.textContent = c.name;
+      d.appendChild(i);
+    }
+    if (c.mine) {
+      const x = document.createElement("button");
+      x.className = "x";
+      x.textContent = "×";
+      x.setAttribute("aria-label", "刪除");
+      x.onclick = e => { e.stopPropagation(); del(c.hex); };
+      d.appendChild(x);
+    }
+    el.appendChild(d);
+  });
+}
+
+function addColor(hex, name, quiet) {
+  if (all.includes(hex) || mine.some(c => c.hex === hex)) {
+    if (!quiet) toast("這個顏色已經在色票庫中");
+    return false;
+  }
+  const c = { hex, name: (name || "").slice(0, 20), t: Date.now() };
+  mine.unshift(c);
+  renderLib();
+  renderRec();
+  lsSave();
+  if (!quiet) toast("已加入收藏 #" + hex);
+  return true;
+}
+
+function add() {
+  const hex = norm($("hx").value) || norm($("cp").value);
+  if (!hex) { toast("色碼格式不正確"); return; }
+  const ok = addColor(hex, $("nm").value.trim());
+  if (ok) { $("hx").value = ""; $("nm").value = ""; }
+}
+
+function del(hex) {
+  mine = mine.filter(c => c.hex !== hex);
+  renderLib();
+  renderRec();
+  lsSave();
+  toast("已移除收藏 #" + hex);
+}
+
+$("ad").onclick = add;
+$("hx").onkeydown = e => { if (e.key === "Enter") add(); };
+$("cp").oninput = e => { $("hx").value = e.target.value.toUpperCase(); };
+$("ca").onclick = () => {
+  if (!mine.length) { toast("還沒有收藏任何顏色"); return; }
+  copyText(mine.map(c => "#" + c.hex).join(" "), "已複製 " + mine.length + " 個收藏色碼");
+};
+$("qSearch").oninput = e => { searchQ = e.target.value.trim(); renderLib(); };
+
+// ===== 調色與明暗色階 =====
+function setBase(h) {
+  base = h;
+  const p = hsl(h);
+  $("sh").value = Math.round(p.H);
+  $("ss").value = Math.round(p.S * 100);
+  $("sl").value = Math.round(p.L * 100);
+  renderBase();
+}
+
+function renderBase() {
+  const p = hsl(base);
+  $("vh").textContent = Math.round(p.H) + "°";
+  $("vs").textContent = Math.round(p.S * 100) + "%";
+  $("vl").textContent = Math.round(p.L * 100) + "%";
+
+  const b2 = $("bs2");
+  b2.style.background = "#" + base;
+  b2.style.color = ink(base);
+  const [r, g, b] = hex2rgb(base);
+  b2.innerHTML = "";
+  const sm = document.createElement("small");
+  sm.textContent = `RGB ${r},${g},${b}`;
+  const hx = document.createElement("span");
+  hx.textContent = "#" + base;
+  hx.style.fontWeight = "600";
+  b2.append(sm, hx);
+
+  const d = $("bs");
+  d.style.background = "#" + base;
+  d.style.color = ink(base);
+  d.textContent = "";
+  const a = document.createElement("b");
+  a.style.font = "600 11px system-ui";
+  a.textContent = "基準";
+  const s = document.createElement("span");
+  s.textContent = "#" + base;
+  d.append(a, s);
+
+  // 渲染 5 階明暗階梯
+  const shEl = $("shades");
+  shEl.textContent = "";
+  [0.88, 0.72, 0.55, 0.38, 0.22].forEach(L => {
+    const ch = h2x(p.H, p.S, L);
+    const dv = document.createElement("div");
+    dv.style.background = "#" + ch;
+    dv.style.color = ink(ch);
+    dv.textContent = "#" + ch;
+    dv.onclick = () => copy(ch);
+    shEl.appendChild(dv);
+  });
+
+  renderRec();
+}
+
+["sh", "ss", "sl"].forEach(i => $(i).oninput = () => {
+  base = h2x(+$("sh").value, $("ss").value / 100, $("sl").value / 100);
+  renderBase();
+});
+$("bs").onclick = () => cp(base);
+$("bs2").onclick = () => cp(base);
+$("ab").onclick = () => { $("hx").value = base; add(); };
+$("pb").onclick = () => {
+  const i = armed === null ? 3 : armed;
+  slots[i] = base;
+  armed = null;
+  renderSlots();
+  toast("已放入「" + SN[i] + "」 #" + base);
+};
+
+// ===== 推薦搭配 =====
+function pick(H, used) {
+  let best = null, bd = 1e9;
+  pool().forEach(h => {
+    if (used.has(h)) return;
+    const p = hsl(h);
+    if (p.S < 0.12) return;
+    const d = hd(p.H, H) + Math.abs(p.L - 0.5) * 20;
+    if (d < bd) { bd = d; best = h; }
+  });
+  return best;
+}
+
+const SCH = [["互補", [180]], ["相鄰色", [-30, 30]], ["三角", [120, 240]], ["分裂互補", [150, 210]], ["同色系深淺", null]];
+
+function strip(cols, fn) {
+  const s = document.createElement("div");
+  s.className = "strip";
+  cols.forEach(h => {
+    const d = document.createElement("div");
+    d.style.background = "#" + h;
+    d.style.color = ink(h);
+    d.textContent = "#" + h;
+    d.onclick = () => fn(h);
+    s.appendChild(d);
+  });
+  return s;
+}
+
+function applyBtn(fn, label) {
+  const b = document.createElement("button");
+  b.textContent = label || "套用";
+  b.className = "mini-btn";
+  b.onclick = fn;
+  return b;
+}
+
+function renderRec() {
+  const el = $("rec");
+  el.textContent = "";
+  const p = hsl(base);
+  const srt = pool().sort((a, b) => hsl(b).L - hsl(a).L);
+  const lt = srt[0], dk = srt[srt.length - 1];
+
+  SCH.forEach(([n, off]) => {
+    let cols = [];
+    const used = new Set([base]);
+    if (off) {
+      off.forEach(o => {
+        const c = pick((p.H + o + 360) % 360, used);
+        if (c) { used.add(c); cols.push(c); }
+      });
+    } else {
+      const m = pool().filter(h => h !== base && hsl(h).S >= 0.12 && hd(hsl(h).H, p.H) < 25).sort((a, b) => hsl(b).L - hsl(a).L);
+      if (m.length) cols = [m[0]];
+      if (m.length > 1) cols.push(m[m.length - 1]);
+    }
+    const row = document.createElement("div");
+    row.className = "rec";
+    const b = document.createElement("b");
+    b.textContent = n;
+    row.appendChild(b);
+    row.appendChild(strip([base, ...cols, lt, dk], cp));
+    row.appendChild(applyBtn(() => {
+      const q = hsl(lt);
+      slots = [lt, h2x(q.H, q.S, Math.max(0, q.L - 0.03)), dk, base, cols[0] || base];
+      armed = null;
+      renderSlots();
+      toast("已套用「" + n + "」到配色盤");
+    }));
+    el.appendChild(row);
+  });
+}
+
+// ===== 離線氛圍靈感產生器（取代原本需連網的 Claude 分頁） =====
+const MOODS = [
+  { id: "healing", name: "溫柔療癒", desc: "柔和米白背景搭配暖粉、鼠尾草或薰衣草", dark: false, hueFilter: h => hsl(h).S < 0.45 && hsl(h).L > 0.32 && hsl(h).L < 0.72 },
+  { id: "pro", name: "沉穩專業", desc: "乾淨中性底色搭配青藍、靛藍與低飽和灰", dark: false, hueFilter: h => { const p = hsl(h); return p.H >= 155 && p.H <= 255; } },
+  { id: "dark", name: "深色質感", desc: "深灰暗底搭配柔和亮字與低刺眼強調色", dark: true, hueFilter: h => hsl(h).S >= 0.14 && hsl(h).L >= 0.42 && hsl(h).L <= 0.78 },
+  { id: "earth", name: "復古大地", desc: "沙棕、橄欖與暖陶土色系的自然氛圍", dark: false, hueFilter: h => { const p = hsl(h); return p.H >= 15 && p.H <= 110 && p.S >= 0.12; } },
+  { id: "rose", name: "浪漫玫瑰", desc: "酒紅、煙燻玫瑰與柔紫的優雅層次", dark: false, hueFilter: h => { const p = hsl(h); return (p.H >= 270 || p.H <= 25) && p.S >= 0.14; } },
+  { id: "random", name: "隨機驚喜", desc: "從完整色票庫自由組合高對比靈感", dark: null, hueFilter: () => true }
+];
+
+function renderMoodChips() {
+  const el = $("moodChips");
+  el.textContent = "";
+  MOODS.forEach(m => {
+    const b = document.createElement("button");
+    b.textContent = m.name;
+    b.className = activeMood === m.id ? "on" : "";
+    b.onclick = () => { activeMood = m.id; renderMoodChips(); generateMoodPalettes(); };
+    el.appendChild(b);
+  });
+}
+
+function generateMoodPalettes() {
+  const m = MOODS.find(x => x.id === activeMood) || MOODS[0];
+  const strict = $("wcagOnly").checked;
+  const P = pool();
+  const lights = P.filter(h => hsl(h).L >= 0.78).sort((a, b) => hsl(b).L - hsl(a).L);
+  const darks = P.filter(h => hsl(h).L <= 0.34).sort((a, b) => hsl(a).L - hsl(b).L);
+  let accents = P.filter(m.hueFilter).filter(h => hsl(h).L > 0.25 && hsl(h).L < 0.78);
+  if (accents.length < 4) accents = P.filter(h => hsl(h).S >= 0.12 && hsl(h).L > 0.25 && hsl(h).L < 0.75);
+
+  const pickRand = arr => arr[Math.floor(Math.random() * arr.length)];
+  const out = $("moodOut");
+  out.textContent = "";
+
+  const results = [];
+  for (let i = 0; i < 3; i++) {
+    const isDark = m.dark === null ? (i === 2) : m.dark;
+    const bgPool = isDark ? darks : lights;
+    const txPool = isDark ? lights : darks;
+
+    let bg = pickRand(bgPool.length ? bgPool : P);
+    let tx = txPool.find(t => cr(t, bg) >= (strict ? 4.5 : 3.0)) || txPool[0] || (isDark ? "F5F2EB" : "212B2C");
+    const q = hsl(bg);
+    const sf = h2x(q.H, q.S, isDark ? Math.min(0.95, q.L + 0.05) : Math.max(0.05, q.L - 0.04));
+
+    // 挑選主色與強調色
+    const pr = pickRand(accents);
+    const prH = hsl(pr).H;
+    const acCandidates = accents.filter(h => h !== pr && hd(hsl(h).H, prH) > 35);
+    const ac = pickRand(acCandidates.length ? acCandidates : accents);
+
+    results.push({
+      name: `${m.name} #${i + 1}`,
+      reason: `${m.desc}（文字對比度 ${cr(tx, bg).toFixed(1)}）`,
+      slots: [bg, sf, tx, pr, ac]
+    });
+  }
+
+  results.forEach(c => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.padding = "10px 12px";
+    const t = document.createElement("b");
+    t.style.fontSize = "14px";
+    t.textContent = c.name;
+    const re = document.createElement("p");
+    re.className = "s";
+    re.style.margin = "2px 0 6px";
+    re.textContent = c.reason;
+    const w = document.createElement("div");
+    w.className = "rec";
+    w.style.margin = "0";
+    w.appendChild(strip(c.slots, cp));
+    w.appendChild(applyBtn(() => {
+      slots = c.slots.slice();
+      armed = null;
+      renderSlots();
+      toast("已套用「" + c.name + "」到配色盤");
+    }));
+    card.append(t, re, w);
+    out.appendChild(card);
+  });
+}
+
+$("genMood").onclick = generateMoodPalettes;
+$("wcagOnly").onchange = generateMoodPalettes;
+
+// ===== 配色盤與預覽 =====
+function renderSlots() {
+  const el = $("slg");
+  el.textContent = "";
+  slots.forEach((h, i) => {
+    const d = document.createElement("div");
+    d.className = "slot" + (armed === i ? " on" : "");
+    d.style.background = "#" + h;
+    d.style.color = ink(h);
+    const a = document.createElement("b");
+    a.textContent = SN[i];
+    const s = document.createElement("span");
+    s.textContent = "#" + h;
+    d.append(a, s);
+    d.onclick = () => {
+      armed = armed === i ? null : i;
+      renderSlots();
+      if (armed !== null) toast("請點上方一個色塊填入「" + SN[i] + "」");
+    };
+    el.appendChild(d);
+  });
+  renderPrev();
+}
+
+function renderPrev() {
+  const [bg, sf, tx, pr, ac] = slots;
+  $("pv").style.background = "#" + bg;
+  $("pv").style.color = "#" + tx;
+  $("pc").style.background = "#" + sf;
+  $("b1").style.cssText = "background:#" + pr + ";color:" + ink(pr);
+  $("b2").style.cssText = "background:#" + ac + ";color:" + ink(ac);
+  const f = r => r.toFixed(1) + (r >= 4.5 ? "✓" : "✗");
+  const k = h => ink(h).slice(1);
+  $("ct").textContent = "對比 背" + f(cr(tx, bg)) + " 面" + f(cr(tx, sf)) + " 主" + f(cr(k(pr), pr)) + " 強" + f(cr(k(ac), ac));
+}
+
+$("pvCopy").onclick = () => {
+  const text = slots.map((h, i) => `${SN[i]}: #${h}`).join(" / ");
+  copyText(text, "已複製目前 5 色色碼");
+};
+
+// 深淺翻轉（快速測試 Dark / Light 配色）
+$("invBtn").onclick = () => {
+  const [bg, sf, tx, pr, ac] = slots;
+  const newBg = tx;
+  const newTx = bg;
+  const q = hsl(newBg);
+  const newSf = h2x(q.H, q.S, q.L < 0.5 ? Math.min(0.95, q.L + 0.05) : Math.max(0.05, q.L - 0.04));
+  slots = [newBg, newSf, newTx, pr, ac];
+  armed = null;
+  renderSlots();
+  toast("已翻轉背景與文字深淺");
+};
+
+$("df").onclick = () => {
+  slots = DEF.slice();
+  armed = null;
+  renderSlots();
+  toast("已還原預設配置");
+};
+
+// ===== 匯出功能：CSS / Tailwind / PNG 色卡 =====
+$("expCss").onclick = () => {
+  const [bg, sf, tx, pr, ac] = slots;
+  const css = `:root {\n  --color-bg: #${bg};\n  --color-surface: #${sf};\n  --color-text: #${tx};\n  --color-primary: #${pr};\n  --color-accent: #${ac};\n}`;
+  copyText(css, "已複製 CSS 變數");
+};
+
+$("expTw").onclick = () => {
+  const [bg, sf, tx, pr, ac] = slots;
+  const tw = `colors: {\n  bg: '#${bg}',\n  surface: '#${sf}',\n  text: '#${tx}',\n  primary: '#${pr}',\n  accent: '#${ac}',\n}`;
+  copyText(tw, "已複製 Tailwind 色票設定");
+};
+
+$("expPng").onclick = () => {
+  try {
+    const W = 1200, H = 640;
+    const cv = document.createElement("canvas");
+    cv.width = W;
+    cv.height = H;
+    const ctx = cv.getContext("2d");
+
+    const title = $("cn").value.trim() || "色票系統配色卡";
+    const [bg, sf, tx, pr, ac] = slots;
+
+    // 卡片底色
+    ctx.fillStyle = "#F5F2EB";
+    ctx.fillRect(0, 0, W, H);
+
+    // 標題列
+    ctx.fillStyle = "#212B2C";
+    ctx.font = "bold 34px 'Noto Sans TC', system-ui, sans-serif";
+    ctx.fillText(title, 56, 78);
+
+    ctx.fillStyle = "#5E605C";
+    ctx.font = "18px ui-monospace, Menlo, monospace";
+    ctx.fillText(new Date().toISOString().slice(0, 10), W - 175, 76);
+
+    // 繪製 5 個大色塊
+    const gap = 22;
+    const startX = 56;
+    const cardW = (W - startX * 2 - gap * 4) / 5;
+    const cardY = 118;
+    const cardH = 380;
+
+    slots.forEach((h, i) => {
+      const x = startX + i * (cardW + gap);
+      // 圓角矩形
+      ctx.fillStyle = "#" + h;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, cardY, cardW, cardH, 18);
+      else ctx.rect(x, cardY, cardW, cardH);
+      ctx.fill();
+
+      // 細邊框
+      ctx.strokeStyle = "rgba(0,0,0,0.12)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 色塊內文字（角色與色碼）
+      const fg = ink(h);
+      ctx.fillStyle = fg;
+      ctx.font = "bold 24px 'Noto Sans TC', system-ui, sans-serif";
+      ctx.fillText(SN[i], x + 20, cardY + cardH - 54);
+      ctx.font = "20px ui-monospace, Menlo, monospace";
+      ctx.fillText("#" + h, x + 20, cardY + cardH - 22);
+    });
+
+    // 底部對比度摘要列
+    const f = r => r.toFixed(1) + (r >= 4.5 ? " (AA ✓)" : " (✗)");
+    const summary = `WCAG 對比度  |  文字/背景 ${f(cr(tx, bg))}   文字/表面 ${f(cr(tx, sf))}`;
+    ctx.fillStyle = "#5E605C";
+    ctx.font = "18px 'Noto Sans TC', system-ui, sans-serif";
+    ctx.fillText(summary, 56, 565);
+
+    ctx.fillStyle = "#8C857B";
+    ctx.font = "16px system-ui, sans-serif";
+    ctx.fillText("Generated by 色票系統 Pro", W - 265, 565);
+
+    const a = document.createElement("a");
+    a.download = `${title.replace(/[\\/:*?"<>|]/g, "_")}.png`;
+    a.href = cv.toDataURL("image/png");
+    a.click();
+    toast("已下載 PNG 色卡圖片");
+  } catch (e) {
+    toast("產生圖片失敗，請重試");
+  }
+};
+
+// ===== 已儲存配色清單 =====
+function renderCombos() {
+  const el = $("cl");
+  el.textContent = "";
+  if (!combos.length) {
+    const p = document.createElement("p");
+    p.className = "s";
+    p.textContent = "還沒有儲存的配色。";
+    el.appendChild(p);
+    return;
+  }
+  combos.forEach(c => {
+    const r = document.createElement("div");
+    r.className = "crow";
+    const n = document.createElement("span");
+    n.className = "n";
+    n.textContent = c.name || "配色";
+    r.appendChild(n);
+    r.appendChild(strip(c.slots, () => {
+      slots = c.slots.slice();
+      armed = null;
+      renderSlots();
+      toast("已載入「" + (c.name || "配色") + "」");
+    }));
+    const cpBtn = applyBtn(() => {
+      copyText(c.slots.map(h => "#" + h).join(" "), "已複製「" + (c.name || "配色") + "」色碼");
+    }, "複製");
+    const x = document.createElement("button");
+    x.className = "x2";
+    x.textContent = "×";
+    x.setAttribute("aria-label", "刪除");
+    x.onclick = () => delCombo(c.id);
+    r.append(cpBtn, x);
+    el.appendChild(r);
+  });
+}
+
+function delCombo(id) {
+  combos = combos.filter(c => c.id !== id);
+  renderCombos();
+  lsCsave();
+  toast("已刪除配色");
+}
+
+$("sv").onclick = () => {
+  const c = {
+    id: String(Date.now()),
+    name: $("cn").value.trim().slice(0, 24) || "配色 " + (combos.length + 1),
+    slots: slots.slice(),
+    t: Date.now()
+  };
+  combos.unshift(c);
+  $("cn").value = "";
+  renderCombos();
+  lsCsave();
+  toast("已儲存「" + c.name + "」");
+};
+
+// ===== 我的搭配（圖片擷取色組） =====
+function autoSlots(cs) {
+  const L = h => hsl(h).L;
+  const s = cs.slice().sort((a, b) => L(b) - L(a));
+  const bg = s[0], q = hsl(bg);
+  const sf = s.length > 2 ? s[1] : h2x(q.H, q.S, Math.max(0, q.L - 0.03));
+  const tx = s[s.length - 1];
+  const rest = cs.filter(h => h !== bg && h !== sf && h !== tx).sort((a, b) => chroma(b) - chroma(a));
+  const pr = rest[0] || tx, ph = hsl(pr).H;
+  const ac = rest.filter(h => h !== pr).sort((a, b) => chroma(b) * (hd(hsl(b).H, ph) + 30) - chroma(a) * (hd(hsl(a).H, ph) + 30))[0] || pr;
+  return [bg, sf, tx, pr, ac];
+}
+
+function renderPals() {
+  const el = $("pl");
+  el.textContent = "";
+  if (!pals.length) {
+    const p = document.createElement("p");
+    p.className = "s";
+    p.textContent = "還沒有：上傳或貼上圖片取色，就會自動存在這裡。";
+    el.appendChild(p);
+    return;
+  }
+  pals.forEach(p => {
+    const row = document.createElement("div");
+    row.className = "card";
+    row.style.padding = "10px 12px";
+    const t = document.createElement("div");
+    t.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px";
+    const n = document.createElement("b");
+    n.style.fontSize = "14px";
+    n.textContent = p.name || "搭配";
+
+    const actions = document.createElement("div");
+    actions.style.cssText = "display:flex;align-items:center;gap:4px";
+    const cpAll = applyBtn(() => copyText(p.colors.map(h => "#" + h).join(" "), "已複製整組色碼"), "複製");
+    const x = document.createElement("button");
+    x.className = "x2";
+    x.textContent = "×";
+    x.setAttribute("aria-label", "刪除");
+    x.onclick = () => delPal(p.id);
+    actions.append(cpAll, x);
+    t.append(n, actions);
+
+    const w = document.createElement("div");
+    w.className = "rec";
+    w.style.margin = "6px 0 0";
+    w.appendChild(strip(p.colors, copy));
+    w.appendChild(applyBtn(() => {
+      slots = autoSlots(p.colors);
+      armed = null;
+      renderSlots();
+      toast("已套用「" + (p.name || "搭配") + "」到配色盤");
+    }));
+    row.append(t, w);
+    el.appendChild(row);
+  });
+}
+
+function delPal(id) {
+  pals = pals.filter(p => p.id !== id);
+  renderPals();
+  lsPsave();
+  toast("已刪除搭配");
+}
+
+function newPal(colors, defName) {
+  const p = { id: String(Date.now()), name: defName, colors: colors.slice(0, 12), t: Date.now() };
+  pals.unshift(p);
+  renderPals();
+  lsPsave();
+  return p;
+}
+
+// ===== 圖片取色與手動吸色 =====
+let cand = [], picks = [];
+const x2 = (r, g, b) => [r, g, b].map(v => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase();
+
+function renderCand() {
+  const el = $("ic");
+  el.textContent = "";
+  cand.forEach(h => {
+    const d = document.createElement("div");
+    d.className = "sw";
+    d.style.cssText = "width:78px;height:44px;background:#" + h + ";color:" + ink(h);
+    d.textContent = "+ #" + h;
+    if (all.includes(h) || mine.some(c => c.hex === h)) {
+      d.style.opacity = ".5";
+      d.title = "已在色票中";
+    }
+    d.onclick = () => { if (addColor(h, "")) d.style.opacity = ".5"; };
+    el.appendChild(d);
+  });
+}
+
+function dominant(ctx, w, h, n) {
+  const d = ctx.getImageData(0, 0, w, h).data, B = {};
+  for (let i = 0; i < d.length; i += 16) {
+    if (d[i + 3] < 200) continue;
+    const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4);
+    const o = B[k] || (B[k] = [0, 0, 0, 0]);
+    o[0] += d[i]; o[1] += d[i + 1]; o[2] += d[i + 2]; o[3]++;
+  }
+  const L = Object.values(B).map(o => [o[0] / o[3], o[1] / o[3], o[2] / o[3], o[3]]).sort((a, b) => b[3] - a[3]);
+  const out = [];
+  for (const c of L) {
+    if (out.length >= n || c[3] < d.length / 16 * 0.004) break;
+    if (out.every(o => Math.hypot(o[0] - c[0], o[1] - c[1], o[2] - c[2]) > 38)) out.push(c);
+  }
+  return out.map(c => x2(c[0], c[1], c[2]));
+}
+
+function renderPicks() {
+  const el = $("pk");
+  el.textContent = "";
+  $("pkw").hidden = !picks.length;
+  picks.forEach(h => {
+    const d = document.createElement("div");
+    d.className = "sw";
+    d.style.cssText = "width:78px;height:44px;background:#" + h + ";color:" + ink(h);
+    d.textContent = "× #" + h;
+    d.onclick = () => { picks = picks.filter(x => x !== h); renderPicks(); };
+    el.appendChild(d);
+  });
+}
+
+function handleImage(f) {
+  if (!f || !/^image\//.test(f.type)) { toast("請選擇圖片檔案"); return; }
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 720 / img.width);
+      const w = Math.max(1, Math.round(img.width * s));
+      const h = Math.max(1, Math.round(img.height * s));
+      const cv = $("cv");
+      cv.width = w; cv.height = h;
+      const ctx = cv.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+      $("imw").hidden = false;
+      picks = []; renderPicks();
+      cand = dominant(ctx, w, h, 14);
+      renderCand();
+      if (cand.length > 1) {
+        newPal(cand, "圖片配色 " + (pals.filter(q => /^圖片配色/.test(q.name)).length + 1));
+        toast("抓到 " + cand.length + " 個顏色，已自動存進「我的搭配」");
+      } else {
+        toast("抓到 " + cand.length + " 個顏色，也可直接點圖片吸色");
+      }
+    };
+    img.onerror = () => toast("圖片讀取失敗");
+    img.src = r.result;
+  };
+  r.onerror = () => toast("圖片讀取失敗");
+  r.readAsDataURL(f);
+}
+
+$("im").onchange = e => { handleImage(e.target.files && e.target.files[0]); e.target.value = ""; };
+
+document.addEventListener("paste", e => {
+  const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => i.type.startsWith("image/"));
+  if (!it) return;
+  const f = it.getAsFile();
+  if (f) {
+    e.preventDefault();
+    if (!mq.matches) setTab("lib");
+    handleImage(f);
+  }
+});
+
+$("pst").onclick = async () => {
+  try {
+    const items = await navigator.clipboard.read();
+    for (const it of items) {
+      const t = it.types.find(x => x.startsWith("image/"));
+      if (t) {
+        if (!mq.matches) setTab("lib");
+        handleImage(new File([await it.getType(t)], "paste", { type: t }));
+        return;
+      }
+    }
+    toast("剪貼簿裡沒有圖片");
+  } catch (e) {
+    toast("請直接按 Ctrl+V 貼上，或改用「從圖片取色」上傳");
+  }
+};
+
+$("cv").onclick = e => {
+  const cv = $("cv"), b = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - b.left) * cv.width / b.width);
+  const y = Math.floor((e.clientY - b.top) * cv.height / b.height);
+  const x0 = Math.max(0, x - 2), y0 = Math.max(0, y - 2);
+  const d = cv.getContext("2d").getImageData(x0, y0, Math.min(5, cv.width - x0), Math.min(5, cv.height - y0)).data;
+  let r = 0, g = 0, bl = 0;
+  const n = d.length / 4;
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; bl += d[i + 2]; }
+  const h = x2(r / n, g / n, bl / n);
+  if (!picks.includes(h) && picks.length < 12) picks.push(h);
+  renderPicks();
+  setBase(h);
+  toast("已挑 #" + h + "（共 " + picks.length + " 色）");
+};
+
+$("pa").onclick = () => {
+  if (picks.length < 2) { toast("至少挑 2 個顏色"); return; }
+  newPal(picks.slice(), "我的搭配 " + (pals.filter(q => /^我的搭配/.test(q.name)).length + 1));
+  toast("已存進「我的搭配」（搭配分頁）");
+  picks = []; renderPicks();
+};
+$("pc2").onclick = () => {
+  let n = 0;
+  for (const h of picks) if (addColor(h, "", true)) n++;
+  toast(n ? "已加入 " + n + " 個顏色到收藏" : "這些顏色都已在色票中");
+};
+$("ia").onclick = () => {
+  let n = 0;
+  for (const h of cand) if (addColor(h, "", true)) n++;
+  renderCand();
+  toast(n ? "已加入 " + n + " 個顏色到收藏" : "這些顏色都已在色票中");
+};
+$("ix").onclick = () => { cand = []; picks = []; renderPicks(); $("imw").hidden = true; renderCand(); };
+
+// ===== JSON 備份與還原（長期使用必備） =====
+$("bkExport").onclick = () => {
+  const payload = {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    myColors: mine,
+    myCombos: combos,
+    myPals: pals
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `色票系統備份_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast("已匯出 JSON 備份檔");
+};
+
+$("bkImport").onchange = e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      let addedC = 0, addedB = 0, addedP = 0;
+
+      if (Array.isArray(data.myColors)) {
+        data.myColors.forEach(c => {
+          const hex = norm(c && c.hex);
+          if (hex && !all.includes(hex) && !mine.some(m => m.hex === hex)) {
+            mine.push({ hex, name: String(c.name || "").slice(0, 20), t: c.t || Date.now() });
+            addedC++;
+          }
+        });
+      }
+      if (Array.isArray(data.myCombos)) {
+        data.myCombos.filter(validC).forEach(c => {
+          if (!combos.some(x => x.id === c.id)) { combos.push(c); addedB++; }
+        });
+      }
+      if (Array.isArray(data.myPals)) {
+        data.myPals.filter(validP).forEach(p => {
+          if (!pals.some(x => x.id === p.id)) { pals.push(p); addedP++; }
+        });
+      }
+
+      lsSave(); lsCsave(); lsPsave();
+      renderLib(); renderCombos(); renderPals(); renderRec();
+      toast(`還原完成：新增 ${addedC} 色票、${addedP} 搭配、${addedB} 配色`);
+    } catch (err) {
+      toast("備份檔格式不正確，無法匯入");
+    }
+  };
+  r.readAsText(f);
+};
+
+// 兩段式安全清空（不使用瀏覽器 confirm 彈窗）
+$("bkReset").onclick = () => {
+  const btn = $("bkReset");
+  if (!resetArmed) {
+    resetArmed = true;
+    btn.classList.add("armed");
+    btn.textContent = "再點一次確認清空";
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => {
+      resetArmed = false;
+      btn.classList.remove("armed");
+      btn.textContent = "清空自訂資料";
+    }, 3500);
+    return;
+  }
+  resetArmed = false;
+  btn.classList.remove("armed");
+  btn.textContent = "清空自訂資料";
+  mine = []; combos = []; pals = [];
+  lsSave(); lsCsave(); lsPsave();
+  renderLib(); renderCombos(); renderPals(); renderRec();
+  toast("已清空所有自訂資料（內建 51 色票已保留）");
+};
+
+// ===== 分頁與收合控制 =====
+$("tg").onclick = () => {
+  const c = document.body.classList.toggle("tc");
+  $("tg").textContent = c ? "▼" : "▲";
+};
+
+const mq = matchMedia("(min-width:900px)");
+function setTab(t) {
+  document.body.classList.remove("tc");
+  $("tg").textContent = "▲";
+  if (t === "lib" && mq.matches) t = "mix";
+  tab = t;
+  document.body.dataset.tab = t;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  document.querySelectorAll(".pn").forEach(p => p.classList.toggle("on", p.id === "pn-" + t));
+}
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => setTab(b.dataset.t));
+mq.onchange = () => setTab(tab);
+
+// ===== 初始化 =====
+window.onload = function () {
+  initTheme();
+  mine = lsLoad();
+  combos = lsC();
+  pals = lsP();
+  updateStats();
+  setTab(mq.matches ? "mix" : "lib");
+  renderLib();
+  setBase(base);
+  renderSlots();
+  renderCombos();
+  renderPals();
+  renderMoodChips();
+  generateMoodPalettes();
+};
+</script>
+</body>
+</html>
